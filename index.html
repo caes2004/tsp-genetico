@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendedor viajero · Algoritmo genético en Python</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42' fill='%2313232b' stroke='%23f2a93b' stroke-width='8'/></svg>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+      integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
+        integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<style>
+  :root{
+    --tinta:#13232b; --tinta2:#1f3742; --ambar:#f2a93b;
+    --prim:#13232b; --prim2:#2b6070; --prim-cl:#e9eff1; --texto:#0f172a; --suave:#64748b;
+    --borde:#e2e8f0; --fondo:#f5f6fa; --card:#fff; --ok:#15803d; --ok-cl:#dcfce7; --foco:#0e8fa3; --foco-cl:#d4f0f3; --rojo:#b91c1c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fondo);color:var(--texto);line-height:1.45}
+  /* Encabezado tipo carta de navegación: color plano + cuadrícula de meridianos y paralelos */
+  header{color:#e8eef0;padding:26px 20px 44px;border-bottom:3px solid var(--ambar);
+    background-color:var(--tinta);
+    background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+    background-size:44px 44px;background-position:-1px -1px}
+  header .wrap{max-width:1240px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:24px}
+  header .ceja{margin:0 0 6px;font:600 .72rem/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ambar)}
+  header h1{margin:0;font-size:1.75rem;letter-spacing:-.015em;color:#fff}
+  header p{margin:.35rem 0 14px;color:#a9bcc3}
+  header .autores{margin:.45rem 0 14px;color:#c9d6da;font-size:.95rem}
+  header .autores .materia{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid rgba(242,169,59,.5);border-radius:6px;color:var(--ambar);font-size:.78rem;font-weight:600;vertical-align:1px}
+  header .autores .nom{white-space:nowrap}
+  .estado{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.18);padding:5px 12px;border-radius:999px;font-size:.82rem;color:#d5e0e3}
+  .recorrido{flex:none;height:150px;width:auto;overflow:visible;margin:-6px 0 -14px}
+  .recorrido .linea{fill:none;stroke:var(--ambar);stroke-width:3.2;stroke-linejoin:round;stroke-dasharray:var(--largo);stroke-dashoffset:var(--largo);animation:trazar 2.4s .3s ease-out forwards}
+  .recorrido circle{fill:#13232b;stroke:#e8eef0;stroke-width:2.4}
+  .recorrido circle.ini{fill:var(--ambar);stroke:var(--ambar)}
+  @keyframes trazar{to{stroke-dashoffset:0}}
+  @media (prefers-reduced-motion:reduce){.recorrido .linea{animation:none;stroke-dashoffset:0}}
+  @media (max-width:640px){header .wrap{align-items:flex-start}.recorrido{height:118px;margin:0}.ceja .coord{display:none}header .autores .materia{display:table;margin:6px 0 0}header h1{font-size:1.4rem}}
+  .punto{width:9px;height:9px;border-radius:50%;background:#fbbf24;animation:lat 1s infinite}
+  .punto.ok{background:#4ade80;animation:none}.punto.error{background:#f87171;animation:none}
+  @keyframes lat{50%{opacity:.35}}
+  main{max-width:1240px;margin:-20px auto 40px;padding:0 16px;display:flex;flex-direction:column;gap:16px}
+  .card{background:var(--card);border:1px solid var(--borde);border-radius:16px;padding:18px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+  .card h2{margin:0 0 4px;font-size:1.05rem}
+  .card .sub{color:var(--suave);font-size:.85rem;margin:0 0 14px}
+
+  /* Sección plegable de la matriz */
+  details.card>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  details.card>summary::-webkit-details-marker{display:none}
+  details.card>summary h2{margin:0}
+  details.card>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--suave);border-bottom:2px solid var(--suave);transform:rotate(-45deg);transition:transform .15s;margin-right:2px}
+  details.card[open]>summary::before{transform:rotate(45deg)}
+  details.card[open]>summary{margin-bottom:6px}
+  .resumen{font-size:.8rem;color:var(--suave);background:#f1f5f9;border-radius:999px;padding:3px 10px}
+
+  .barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .barra .sep{width:1px;height:26px;background:var(--borde);margin:0 4px}
+  .btn{appearance:none;border:1px solid var(--borde);background:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;color:var(--texto);white-space:nowrap}
+  .btn:hover:not(:disabled){border-color:var(--tinta);color:var(--tinta);box-shadow:inset 0 -2px 0 var(--ambar)}
+  .btn-prim{background:var(--tinta);border-color:var(--tinta);color:#fff;font-size:1rem;padding:12px 22px;box-shadow:inset 0 -3px 0 var(--ambar)}
+  .btn-prim:hover:not(:disabled){background:var(--tinta2);border-color:var(--tinta2);color:#fff;box-shadow:inset 0 -3px 0 var(--ambar)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  label.inline{display:inline-flex;align-items:center;gap:6px;font-size:.86rem}
+  input[type=number].peq{width:64px}
+  input,select{font:inherit;font-size:.88rem;padding:6px 8px;border:1px solid var(--borde);border-radius:8px;background:#fff;color:var(--texto)}
+
+  /* Matriz */
+  .tabla-wrap{overflow:auto;max-height:520px;border:1px solid var(--borde);border-radius:12px}
+  table.matriz{border-collapse:separate;border-spacing:0;font-size:.8rem}
+  table.matriz th,table.matriz td{border-bottom:1px solid var(--borde);border-right:1px solid var(--borde);padding:0;text-align:center}
+  table.matriz thead th{position:sticky;top:0;background:#f8fafc;z-index:2;padding:6px 4px;font-weight:600;color:var(--suave);min-width:64px}
+  table.matriz th.esq{left:0;z-index:3;min-width:150px;text-align:left;padding-left:10px}
+  table.matriz tbody th{position:sticky;left:0;background:#f8fafc;z-index:1;text-align:left;padding:0}
+  table.matriz tbody th input{border:0;background:transparent;width:150px;padding:6px 10px;font-weight:600;border-radius:0}
+  table.matriz td input{width:64px;border:0;border-radius:0;text-align:right;padding:6px;background:transparent;font-variant-numeric:tabular-nums}
+  table.matriz td input:focus,table.matriz th input:focus{outline:2px solid var(--prim2);background:#fff}
+  table.matriz td.diag{background:#f1f5f9;color:#cbd5e1}
+  table.matriz td.ruta{background:var(--ok-cl)}
+  table.matriz td.ruta input{font-weight:700;color:var(--ok)}
+  table.matriz td.malo{background:#fee2e2}
+  table.matriz td.foco{background:var(--foco-cl);box-shadow:inset 0 0 0 2px var(--foco)}
+  table.matriz tbody th.foco{background:var(--foco-cl);box-shadow:inset 3px 0 0 var(--foco)}
+  .idx{display:inline-block;min-width:20px;color:var(--suave);font-weight:500}
+
+  /* Parámetros */
+  .params{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 28px}
+  .param{display:grid;grid-template-columns:1fr 120px;align-items:center;gap:4px 10px;margin-bottom:8px;font-size:.88rem}
+  .param small{grid-column:1/-1;color:var(--suave);font-size:.76rem;margin-top:-2px}
+  .param input,.param select{width:100%}
+  .accion{display:flex;align-items:center;gap:16px;margin-top:10px;padding-top:14px;border-top:1px solid var(--borde);flex-wrap:wrap}
+  .accion .prog-wrap{flex:1;min-width:220px}
+  .progreso{height:6px;background:var(--borde);border-radius:6px;overflow:hidden}
+  .progreso div{height:100%;width:0;background:var(--ambar);transition:width .15s}
+  .txt-prog{font-size:.8rem;color:var(--suave);margin-top:6px;min-height:1.2em}
+
+  /* Resultado */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .kpi{background:#f8fafc;border-radius:12px;padding:10px 12px}
+  .kpi .t{font-size:.76rem;color:var(--suave)}
+  .kpi .v{font-size:1.45rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+  .kpi .v span{font-size:.85rem;color:var(--suave);font-weight:500;margin-left:3px}
+  .kpi.prin{background:var(--tinta);color:#fff;box-shadow:inset 0 -3px 0 var(--ambar)}
+  .kpi.prin .t,.kpi.prin .v span{color:#a9bcc3}
+  .verif{display:none;border-radius:10px;padding:8px 12px;font-size:.86rem;margin-bottom:12px}
+  .verif.ok{display:block;background:var(--ok-cl);color:#14532d}
+  .verif.aviso{display:block;background:#fff7ed;color:#9a3412}
+  .ruta-lista{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;font-size:.86rem;margin-bottom:6px}
+  .parada{background:var(--prim-cl);color:var(--tinta);border-radius:8px;padding:4px 9px;font-weight:600;cursor:pointer;outline:none;transition:background .1s,color .1s}
+  .parada.ini{background:var(--ambar);color:var(--tinta)}
+  .tramo{color:var(--suave);font-size:.74rem;padding:2px 4px;border-radius:6px;cursor:default}
+  .parada.activa,.parada:focus-visible{background:var(--foco);color:#fff}
+  .tramo.activa{background:var(--foco-cl);color:var(--foco);font-weight:700}
+  .pista{font-size:.76rem;color:var(--suave);margin:0 0 14px}
+  .vacio{color:var(--suave);font-size:.9rem;padding:4px 0 14px}
+
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--borde);margin-bottom:12px}
+  .tab{appearance:none;border:0;background:none;font:inherit;font-size:.9rem;font-weight:600;color:var(--suave);padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+  .tab[aria-selected=true]{color:var(--tinta);border-bottom-color:var(--ambar)}
+  .tab:hover{color:var(--tinta)}
+  .panel{position:relative}
+  .panel[hidden]{display:none}
+  .lienzo{width:100%;height:560px;display:block;background:#fbfcfe;border:1px solid var(--borde);border-radius:12px}
+  .lienzo[hidden]{display:none}
+  #mapa-geo{z-index:0;background:#e8eef3}
+  #mapa-geo .leaflet-tile-pane{filter:saturate(.55) brightness(1.04)}
+  .badge{position:absolute;top:10px;right:10px;z-index:500;background:rgba(255,255,255,.94);border:1px solid var(--borde);border-radius:999px;padding:5px 12px;font-size:.8rem;font-weight:600;box-shadow:0 2px 8px rgba(15,23,42,.08);pointer-events:none;font-variant-numeric:tabular-nums}
+  .badge.borrador{color:#a8670f}
+  .badge.final{color:var(--ok)}
+  .badge:empty{display:none}
+  .nota{font-size:.78rem;color:var(--suave);margin:6px 2px 0}
+
+  /* Elementos del mapa Leaflet */
+  .pin{width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--tinta);color:var(--tinta);font:700 11px/20px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:transform .12s}
+  .pin.ini{background:var(--ambar);color:var(--tinta);border-color:var(--tinta)}
+  .pin.bor{width:16px;height:16px;margin:5px;border-width:3px}
+  .pin.foco{transform:scale(1.35);border-color:var(--foco);background:var(--foco);color:#fff}
+  .flecha{width:0;height:0;border-left:12px solid var(--ambar);filter:drop-shadow(0 0 1px var(--tinta))border-top:7px solid transparent;border-bottom:7px solid transparent}
+  .leaflet-tooltip.etq{background:rgba(255,255,255,.88);border:0;box-shadow:none;padding:1px 5px;font:600 11px system-ui,sans-serif;color:var(--texto);border-radius:4px}
+  .leaflet-tooltip.etq::before{display:none}
+  .leaflet-popup-content{font:13px/1.5 system-ui,sans-serif;margin:10px 14px}
+  .leaflet-popup-content b{color:var(--prim)}
+
+  details.codigo summary{cursor:pointer;font-weight:700}
+  pre{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px;overflow:auto;font-size:.78rem;line-height:1.5;max-height:520px}
+  .pasos{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+  .paso{background:#f8fafc;border-radius:10px;padding:10px;font-size:.78rem}
+  .paso b{display:block;color:var(--prim);font-size:.85rem;margin-bottom:2px}
+  .error{color:var(--rojo);font-size:.85rem;margin-top:8px;min-height:1em}
+  footer{text-align:center;color:var(--suave);font-size:.8rem;padding:0 16px 28px}
+  @media (max-width:1100px){.params{grid-template-columns:1fr 1fr}}
+  @media (max-width:760px){
+    .params{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.pasos{grid-template-columns:1fr 1fr}
+    .lienzo{height:420px}.btn-prim{width:100%}
+    .kpi .v{font-size:1.2rem}
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div>
+    <p class="ceja">TSP · 20 capitales<span class="coord"> · óptimo 2.790 km</span></p>
+    <h1>Problema del vendedor viajero</h1>
+    <p class="autores"><span class="nom">Esteban Cano Estrada</span> · <span class="nom">Johnder Sebastian Naranjo</span><span class="materia">Profundización 2</span></p>
+    <div class="estado"><span class="punto" id="punto"></span><span id="estado">Cargando Python…</span></div>
+  </div>
+  <svg class="recorrido" id="recorrido" role="img" aria-label="Ruta óptima entre las 20 capitales de Colombia"></svg>
+</div></header>
+
+<main>
+  <!-- 1. Matriz de costos -->
+  <details class="card" id="sec-matriz" open>
+    <summary><h2>1. Ciudades y costos</h2><span class="resumen" id="resumen-matriz"></span></summary>
+    <p class="sub">Escribe el costo (distancia) de ir de la ciudad de la fila a la ciudad de la columna. Puedes cambiar los nombres de las ciudades en la primera columna.</p>
+    <div class="barra">
+      <label class="inline">Ciudades <input type="number" id="n" class="peq" min="3" max="40" value="20"></label>
+      <label class="inline">Unidad <input type="text" id="unidad" value="km" style="width:60px"></label>
+      <label class="inline"><input type="checkbox" id="simetrica" checked> Matriz simétrica (A→B = B→A)</label>
+      <span class="sep"></span>
+      <button class="btn" id="b-colombia">20 capitales de Colombia</button>
+      <button class="btn" id="b-aleatoria">Ciudades aleatorias</button>
+      <button class="btn" id="b-limpiar">Limpiar</button>
+      <span class="sep"></span>
+      <button class="btn" id="b-importar">Importar CSV</button>
+      <button class="btn" id="b-exportar">Exportar CSV</button>
+      <input type="file" id="archivo" accept=".csv,.txt" hidden>
+    </div>
+    <div class="tabla-wrap"><table class="matriz" id="matriz"></table></div>
+    <div class="error" id="err-matriz"></div>
+  </details>
+
+  <!-- 2. Parámetros -->
+  <section class="card">
+    <h2>2. Algoritmo genético</h2>
+    <p class="sub">Parámetros de la evolución.</p>
+    <div class="params">
+      <div class="param"><label for="inicio">Ciudad de inicio</label><select id="inicio"></select></div>
+      <div class="param"><label for="poblacion">Tamaño de la población</label><input type="number" id="poblacion" value="200" min="10" max="2000"><small>Rutas que compiten en cada generación.</small></div>
+      <div class="param"><label for="generaciones">Generaciones</label><input type="number" id="generaciones" value="600" min="10" max="10000"></div>
+      <div class="param"><label for="prob_cruce">Probabilidad de cruce</label><input type="number" id="prob_cruce" value="0.9" min="0" max="1" step="0.05"><small>Cruce de orden (OX).</small></div>
+      <div class="param"><label for="prob_mutacion">Probabilidad de mutación</label><input type="number" id="prob_mutacion" value="0.2" min="0" max="1" step="0.05"><small>Inversión, inserción o intercambio de ciudades.</small></div>
+      <div class="param"><label for="torneo">Tamaño del torneo</label><input type="number" id="torneo" value="3" min="2" max="20"></div>
+      <div class="param"><label for="elitismo">Élite (rutas que pasan intactas)</label><input type="number" id="elitismo" value="2" min="0" max="50"></div>
+      <div class="param"><label for="corridas">Corridas independientes</label><input type="number" id="corridas" value="1" min="1" max="20"><small>Repite el algoritmo con otra semilla y se queda con la mejor ruta.</small></div>
+      <div class="param"><label for="semilla">Semilla (opcional)</label><input type="number" id="semilla" placeholder="azar"><small>Con la misma semilla se obtiene exactamente el mismo resultado.</small></div>
+      <div class="param"><label for="sembrar_vecino">Sembrar con vecino más cercano</label><select id="sembrar_vecino"><option value="1">Sí</option><option value="0">No</option></select></div>
+      <div class="param"><label for="usar_2opt">Mejora local 2-opt</label><select id="usar_2opt"><option value="0">No</option><option value="1">Sí</option></select></div>
+    </div>
+    <div class="accion">
+      <button class="btn btn-prim" id="calcular" disabled>▶ Calcular ruta óptima</button>
+      <div class="prog-wrap">
+        <div class="progreso"><div id="barra-prog"></div></div>
+        <div class="txt-prog" id="txt-prog"></div>
+      </div>
+    </div>
+    <div class="error" id="err-calc"></div>
+  </section>
+
+  <!-- 3. Resultado -->
+  <section class="card">
+    <h2>3. Ruta óptima</h2>
+    <p class="sub" id="sub-res">Configura la matriz y presiona «Calcular ruta óptima».</p>
+    <div id="res-vacio" class="vacio">Aquí aparecerá la mejor ruta encontrada. Mientras el algoritmo evoluciona, el mapa muestra la mejor ruta del momento.</div>
+    <div id="res" hidden>
+      <div class="kpis">
+        <div class="kpi prin"><div class="t">Costo total</div><div class="v" id="k-costo"></div></div>
+        <div class="kpi"><div class="t" id="t-vmc">Vecino más cercano</div><div class="v" id="k-vmc"></div></div>
+        <div class="kpi"><div class="t">Encontrada en la generación</div><div class="v" id="k-gen"></div></div>
+        <div class="kpi"><div class="t">Tiempo de cálculo</div><div class="v" id="k-tiempo"></div></div>
+      </div>
+      <div class="verif" id="verif"></div>
+      <div class="ruta-lista" id="ruta-lista"></div>
+      <p class="pista">Pasa el cursor por una ciudad o un tramo para resaltarlo en el mapa y en la matriz.</p>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-mapa" aria-controls="panel-mapa" aria-selected="true">Mapa de la ruta</button>
+      <button class="tab" role="tab" id="tab-conv" aria-controls="panel-conv" aria-selected="false">Convergencia</button>
+    </div>
+    <div class="panel" id="panel-mapa" role="tabpanel" aria-labelledby="tab-mapa">
+      <div id="mapa-geo" class="lienzo" hidden></div>
+      <canvas id="mapa" class="lienzo"></canvas>
+      <div class="badge" id="badge"></div>
+      <p class="nota" id="t-mapa">Ruta</p>
+    </div>
+    <div class="panel" id="panel-conv" role="tabpanel" aria-labelledby="tab-conv" hidden>
+      <canvas id="conv" class="lienzo"></canvas>
+      <p class="nota">Costo de la mejor ruta y costo promedio de la población en cada generación.</p>
+    </div>
+  </section>
+
+  <!-- Explicación y código -->
+  <section class="card">
+    <details class="codigo">
+      <summary>¿Cómo funciona el algoritmo genético? · Ver el código Python</summary>
+      <div class="pasos">
+        <div class="paso"><b>1. Población</b>Rutas al azar (permutaciones de las ciudades).</div>
+        <div class="paso"><b>2. Aptitud</b>Costo total de cada ruta, incluido el regreso.</div>
+        <div class="paso"><b>3. Selección</b>Torneo: gana la ruta más barata entre k al azar.</div>
+        <div class="paso"><b>4. Cruce OX</b>El hijo hereda un tramo de un padre y el orden del otro.</div>
+        <div class="paso"><b>5. Mutación</b>Invertir, mover o intercambiar ciudades.</div>
+      </div>
+      <p class="sub">La élite pasa intacta a la siguiente generación, y se evita que la población se llene de copias para conservar la diversidad. El código Python de abajo es el mismo que se ejecuta en esta página: <a href="https://pyodide.org" target="_blank" rel="noopener">Pyodide</a> carga el intérprete de Python en el navegador, dentro de un <i>Web Worker</i> para que la página no se congele.</p>
+      <pre id="codigo">Cargando…</pre>
+    </details>
+  </section>
+</main>
+<footer>Profundización 2 · Esteban Cano Estrada y Johnder Sebastian Naranjo · Python + Pyodide · Mapa: Leaflet y © OpenStreetMap</footer>
+
+<script>
+// ------------------------------------------------------------------
+// Datos de ejemplo: 20 capitales de Colombia (lat, lon)
+// ------------------------------------------------------------------
+const COLOMBIA = [
+  ["Bogotá",4.711,-74.072],["Medellín",6.244,-75.581],["Cali",3.452,-76.532],["Barranquilla",10.964,-74.796],
+  ["Cartagena",10.391,-75.479],["Santa Marta",11.241,-74.199],["Cúcuta",7.894,-72.508],["Bucaramanga",7.119,-73.123],
+  ["Pereira",4.814,-75.694],["Manizales",5.070,-75.514],["Armenia",4.534,-75.681],["Ibagué",4.439,-75.232],
+  ["Neiva",2.936,-75.289],["Pasto",1.214,-77.281],["Popayán",2.444,-76.614],["Villavicencio",4.142,-73.627],
+  ["Tunja",5.535,-73.368],["Montería",8.748,-75.881],["Sincelejo",9.304,-75.398],["Valledupar",10.463,-73.253]
+];
+const OPTIMO_COLOMBIA = 2790;     // verificado con Held-Karp (programación dinámica exacta)
+const VERSION = 2;                // súbelo al publicar cambios en GitHub Pages (evita la caché)
+
+const $ = id => document.getElementById(id);
+const fmt = (x, d = 0) => Number(x).toLocaleString("es-CO", {minimumFractionDigits: d, maximumFractionDigits: d});
+const fmtC = x => Number.isInteger(+x) ? fmt(x) : fmt(x, 1);     // costos: decimales solo si los hay
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+let nombres = [], M = [], ultimo = null, inicioCalc = 0;
+let coords = null;      // [x, y] para el dibujo en el canvas (en Colombia: [lon, lat])
+let geo = null;         // [lat, lon] reales: si existen, la ruta se dibuja sobre el mapa de Leaflet
+let esColombia = false;
+
+function haversine(a, b){
+  const r = 6371, rad = Math.PI / 180;
+  const dp = (b[0] - a[0]) * rad, dl = (b[1] - a[1]) * rad;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dl / 2) ** 2;
+  return 2 * r * Math.asin(Math.sqrt(h));
+}
+
+// ------------------------------------------------------------------
+// Matriz
+// ------------------------------------------------------------------
+function cargarColombia(){
+  nombres = COLOMBIA.map(c => c[0]);
+  coords = COLOMBIA.map(c => [c[2], c[1]]);            // x = longitud, y = latitud
+  geo = COLOMBIA.map(c => [c[1], c[2]]);
+  M = COLOMBIA.map((a, i) => COLOMBIA.map((b, j) => i === j ? 0 : Math.round(haversine(a.slice(1), b.slice(1)))));
+  esColombia = true; $("unidad").value = "km"; $("simetrica").checked = true;
+  $("t-mapa").textContent = "Ruta sobre el mapa de Colombia (distancias en línea recta entre las coordenadas reales de cada capital).";
+  encuadrar = true;
+  dibujarTabla(); limpiarResultado();
+}
+
+function cargarAleatoria(){
+  const n = Math.max(3, Math.min(40, +$("n").value || 20));
+  coords = Array.from({length: n}, () => [Math.random() * 100, Math.random() * 100]);
+  geo = null;
+  nombres = Array.from({length: n}, (_, i) => "Ciudad " + (i + 1));
+  M = coords.map((a, i) => coords.map((b, j) => i === j ? 0 : Math.round(Math.hypot(a[0] - b[0], a[1] - b[1])) || 1));
+  esColombia = false; $("simetrica").checked = true;
+  $("t-mapa").textContent = "Ruta (ciudades ubicadas al azar en un plano).";
+  dibujarTabla(); limpiarResultado();
+}
+
+function sinCoordenadas(){
+  coords = null; geo = null; esColombia = false;
+  $("t-mapa").textContent = "Ruta (diagrama circular: la matriz no tiene coordenadas).";
+}
+
+function redimensionar(n){
+  n = Math.max(3, Math.min(40, n));
+  const viejo = M.length;
+  for (let i = 0; i < n; i++){
+    if (!M[i]) M[i] = [];
+    for (let j = 0; j < n; j++) if (M[i][j] === undefined) M[i][j] = i === j ? 0 : null;
+    M[i].length = n;
+    if (!nombres[i]) nombres[i] = "Ciudad " + (i + 1);
+  }
+  M.length = n; nombres.length = n;
+  if (n !== viejo) sinCoordenadas();
+  dibujarTabla(); limpiarResultado();
+}
+
+function abrev(s){ return s.length > 7 ? s.slice(0, 6) + "." : s; }
+
+function dibujarTabla(){
+  const n = M.length;
+  $("n").value = n;
+  let h = `<thead><tr><th class="esq">Desde \\ Hacia</th>`;
+  for (let j = 0; j < n; j++) h += `<th title="${esc(nombres[j])}"><span class="idx">${j + 1}</span><br>${esc(abrev(nombres[j]))}</th>`;
+  h += `</tr></thead><tbody>`;
+  for (let i = 0; i < n; i++){
+    h += `<tr><th id="f-${i}"><input data-nombre="${i}" value="${esc(nombres[i])}" aria-label="Nombre de la ciudad ${i + 1}"></th>`;
+    for (let j = 0; j < n; j++){
+      h += i === j ? `<td class="diag">—</td>`
+        : `<td id="c-${i}-${j}"><input type="number" min="0" step="any" data-i="${i}" data-j="${j}" value="${M[i][j] ?? ""}" aria-label="${esc(nombres[i])} a ${esc(nombres[j])}"></td>`;
+    }
+    h += `</tr>`;
+  }
+  $("matriz").innerHTML = h + `</tbody>`;
+  $("inicio").innerHTML = nombres.map((c, i) => `<option value="${i}">${i + 1}. ${esc(c)}</option>`).join("");
+  validar();
+}
+
+$("matriz").addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.nombre !== undefined){
+    nombres[+t.dataset.nombre] = t.value;
+    const opt = $("inicio").options[+t.dataset.nombre]; if (opt) opt.textContent = `${+t.dataset.nombre + 1}. ${t.value}`;
+    return;
+  }
+  const i = +t.dataset.i, j = +t.dataset.j;
+  const v = t.value === "" ? null : +t.value;
+  M[i][j] = v;
+  if ($("simetrica").checked){
+    M[j][i] = v;
+    const otro = document.querySelector(`input[data-i="${j}"][data-j="${i}"]`);
+    if (otro) otro.value = t.value;
+  }
+  esColombia = false;
+  validar(); limpiarResultado();
+});
+
+function validar(){
+  let malos = 0;
+  for (let i = 0; i < M.length; i++) for (let j = 0; j < M.length; j++){
+    if (i === j) continue;
+    const ok = M[i][j] !== null && isFinite(M[i][j]) && M[i][j] >= 0;
+    const td = $(`c-${i}-${j}`); if (td) td.classList.toggle("malo", !ok);
+    if (!ok) malos++;
+  }
+  $("err-matriz").textContent = malos ? `Faltan ${malos} costos (o son negativos). Las celdas en rojo deben tener un número ≥ 0.` : "";
+  if (M.length < 20 && !malos) $("err-matriz").textContent = "Nota: la tarea pide al menos 20 ciudades.";
+  $("resumen-matriz").textContent = `${M.length} ciudades · ${$("simetrica").checked ? "simétrica" : "asimétrica"} · ${$("unidad").value || "sin unidad"}`
+    + (malos ? ` · faltan ${malos}` : "");
+  return malos === 0;
+}
+
+$("n").onchange = () => redimensionar(+$("n").value);
+$("unidad").oninput = validar;
+$("b-colombia").onclick = cargarColombia;
+$("b-aleatoria").onclick = cargarAleatoria;
+$("b-limpiar").onclick = () => { M = M.map((f, i) => f.map((_, j) => i === j ? 0 : null)); sinCoordenadas(); dibujarTabla(); limpiarResultado(); };
+$("simetrica").onchange = () => {
+  if (!$("simetrica").checked){ validar(); return; }
+  for (let i = 0; i < M.length; i++) for (let j = 0; j < i; j++){
+    if (M[i][j] === null && M[j][i] !== null) M[i][j] = M[j][i];
+    else M[j][i] = M[i][j];
+  }
+  dibujarTabla(); limpiarResultado();
+};
+
+// ------------------------------------------------------------------
+// CSV
+// ------------------------------------------------------------------
+$("b-exportar").onclick = () => {
+  const filas = [["", ...nombres].join(";")];
+  M.forEach((f, i) => filas.push([nombres[i], ...f.map(v => v ?? "")].join(";")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + filas.join("\n")], {type: "text/csv"}));
+  a.download = "matriz_costos.csv"; a.click();
+};
+$("b-importar").onclick = () => $("archivo").click();
+$("archivo").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try{
+    const texto = (await f.text()).replace(/^﻿/, "").trim();
+    const sep = texto.split("\n")[0].includes(";") ? ";" : (texto.includes("\t") ? "\t" : ",");
+    let filas = texto.split(/\r?\n/).filter(l => l.trim()).map(l => l.split(sep).map(s => s.trim()));
+    const num = s => s !== "" && !isNaN(+s.replace(",", "."));
+    let nom = null;
+    if (!num(filas[0][filas[0].length - 1])) { nom = filas[0].slice(1); filas = filas.slice(1); }
+    const conNombre = filas.every(r => !num(r[0]) || r.length === filas.length + 1);
+    if (conNombre && filas[0].length === filas.length + 1){ nom = filas.map(r => r[0]); filas = filas.map(r => r.slice(1)); }
+    const n = filas.length;
+    if (n < 3 || filas.some(r => r.length !== n)) throw new Error("La matriz debe ser cuadrada (n × n) y tener al menos 3 ciudades.");
+    M = filas.map((r, i) => r.map((s, j) => i === j ? 0 : (s === "" ? null : +s.replace(",", "."))));
+    nombres = nom && nom.length === n ? nom : Array.from({length: n}, (_, i) => "Ciudad " + (i + 1));
+    sinCoordenadas();
+    $("simetrica").checked = M.every((r, i) => r.every((v, j) => v === M[j][i]));
+    dibujarTabla(); limpiarResultado();
+  }catch(err){ $("err-matriz").textContent = "No se pudo leer el CSV: " + err.message; }
+  e.target.value = "";
+};
+
+// ------------------------------------------------------------------
+// Python (Pyodide) en un Web Worker
+// ------------------------------------------------------------------
+const worker = new Worker("worker.js?v=" + VERSION);
+let calculando = false, t0 = 0, histVivo = [];
+worker.onmessage = ({data: m}) => {
+  if (m.tipo === "listo"){
+    $("punto").className = "punto ok"; $("estado").textContent = `Python ${m.version} listo (Pyodide)`;
+    $("calcular").disabled = false;
+  } else if (m.tipo === "progreso"){
+    const G = +$("generaciones").value, C = +$("corridas").value;
+    const frac = ((m.corrida - 1) * G + m.gen) / (G * C);
+    $("barra-prog").style.width = (frac * 100).toFixed(1) + "%";
+    $("txt-prog").textContent = `Corrida ${m.corrida}/${C} · generación ${m.gen}/${G} · mejor costo ${fmtC(m.mejor)}`;
+    if (m.corrida !== histVivo.corrida){ histVivo = []; histVivo.corrida = m.corrida; }
+    histVivo.push([m.gen, m.mejor, m.promedio]);
+    pintarConvergencia(histVivo.map(h => h[1]), histVivo.map(h => h[2]), histVivo.map(h => h[0]));
+  } else if (m.tipo === "ruta"){
+    if (!calculando) return;
+    const C = +$("corridas").value;
+    vistaMapa({ruta: m.ruta, costo: m.costo}, true);
+    $("badge").className = "badge borrador";
+    $("badge").textContent = `${C > 1 ? `Corrida ${m.corrida} · ` : ""}mejor ruta actual: ${fmtC(m.costo)} ${$("unidad").value}`;
+  } else if (m.tipo === "resultado"){
+    terminar(); mostrarResultado(m.resultado);
+  } else if (m.tipo === "error"){
+    terminar();
+    if (!$("estado").textContent.includes("listo")){ $("punto").className = "punto error"; $("estado").textContent = "No se pudo cargar Python"; }
+    $("err-calc").textContent = "Error: " + m.mensaje;
+  }
+};
+function terminar(){ calculando = false; $("calcular").disabled = false; $("calcular").textContent = "▶ Calcular ruta óptima"; }
+
+$("calcular").onclick = () => {
+  $("err-calc").textContent = "";
+  if (!validar()){ $("err-calc").textContent = "Completa la matriz de costos antes de calcular."; return; }
+  const p = id => +$(id).value;
+  const params = {
+    poblacion: p("poblacion"), generaciones: p("generaciones"), prob_cruce: p("prob_cruce"),
+    prob_mutacion: p("prob_mutacion"), torneo: Math.min(p("torneo"), p("poblacion")), elitismo: p("elitismo"),
+    corridas: p("corridas"), sembrar_vecino: $("sembrar_vecino").value === "1", usar_2opt: $("usar_2opt").value === "1",
+    semilla: $("semilla").value === "" ? null : p("semilla"), inicio: p("inicio"),
+    cada: Math.max(1, Math.round(p("generaciones") / 120))
+  };
+  if (params.semilla === null) delete params.semilla;     // en Python queda None (al azar)
+  limpiarResultado();
+  inicioCalc = params.inicio;
+  calculando = true; t0 = performance.now(); histVivo = [];
+  $("calcular").disabled = true; $("calcular").textContent = "Evolucionando…";
+  $("sub-res").textContent = "El algoritmo está evolucionando: el mapa muestra la mejor ruta encontrada hasta ahora.";
+  $("barra-prog").style.width = "0%";
+  worker.postMessage({matriz: M.map(f => f.map(v => v ?? 0)), params});
+};
+
+// ------------------------------------------------------------------
+// Resultados
+// ------------------------------------------------------------------
+function limpiarResultado(){
+  ultimo = null;
+  document.querySelectorAll("td.ruta").forEach(td => td.classList.remove("ruta"));
+  resaltar(null);
+  $("res").hidden = true; $("res-vacio").hidden = false;
+  $("sub-res").textContent = "Configura la matriz y presiona «Calcular ruta óptima».";
+  $("badge").textContent = "";
+  vistaMapa(null); pintarConvergencia([], [], []);
+}
+
+function mostrarResultado(r){
+  ultimo = r;
+  const u = $("unidad").value, n = r.ruta.length;
+  $("res").hidden = false; $("res-vacio").hidden = true;
+  $("sub-res").textContent = `Mejor ruta para ${n} ciudades, saliendo de ${nombres[r.ruta[0]]} y regresando a ella.`;
+  $("k-costo").innerHTML = `${fmtC(r.costo)}<span>${esc(u)}</span>`;
+  const mejora = (1 - r.costo / r.vecino_mas_cercano) * 100;
+  $("k-vmc").innerHTML = `${fmtC(r.vecino_mas_cercano)}<span>${esc(u)}</span>`;
+  $("t-vmc").textContent = `Vecino más cercano (el AG es ${fmt(mejora, 1)} % mejor)`;
+  $("k-gen").innerHTML = `${r.generacion_mejor}<span>${r.costos_corridas.length > 1 ? "corrida " + r.corrida : "de " + (r.historial_mejor.length - 1)}</span>`;
+  $("k-tiempo").innerHTML = `${fmt(r.tiempo_s * r.costos_corridas.length, 2)}<span>s</span>`;
+
+  const v = $("verif");
+  if (esColombia && Math.abs(r.costo - OPTIMO_COLOMBIA) < 0.5){
+    v.className = "verif ok"; v.textContent = `Es el óptimo exacto: ${fmt(OPTIMO_COLOMBIA)} km, verificado con el algoritmo exacto de Held-Karp.`;
+  } else if (esColombia){
+    v.className = "verif aviso";
+    v.textContent = `El óptimo exacto es ${fmt(OPTIMO_COLOMBIA)} km. Esta corrida quedó a ${fmt(r.costo - OPTIMO_COLOMBIA)} km: aumenta las generaciones o las corridas.`;
+  } else v.className = "verif";
+
+  let h = "";
+  r.ruta.forEach((c, k) => {
+    h += `<span class="parada ${k === 0 ? "ini" : ""}" data-p="${k}" tabindex="0">${k + 1}. ${esc(nombres[c])}</span>`
+       + `<span class="tramo" data-t="${k}">→ ${fmtC(r.tramos[k])} →</span>`;
+  });
+  h += `<span class="parada ini" data-p="0" tabindex="0">${esc(nombres[r.ruta[0]])}</span>`;
+  $("ruta-lista").innerHTML = h;
+
+  document.querySelectorAll("td.ruta").forEach(td => td.classList.remove("ruta"));
+  r.ruta.forEach((c, k) => { const td = $(`c-${c}-${r.ruta[(k + 1) % n]}`); if (td) td.classList.add("ruta"); });
+
+  vistaMapa(r);
+  $("badge").className = "badge final";
+  $("badge").textContent = `Ruta final: ${fmtC(r.costo)} ${u}`;
+  pintarConvergencia(r.historial_mejor, r.historial_promedio, r.historial_mejor.map((_, i) => i));
+  $("txt-prog").textContent = r.costos_corridas.length > 1
+    ? `Costos de cada corrida: ${r.costos_corridas.map(c => fmtC(c)).join(" · ")}`
+    : `Listo: ${r.evaluaciones.toLocaleString("es-CO")} rutas evaluadas.`;
+  $("barra-prog").style.width = "100%";
+}
+
+// ------------------------------------------------------------------
+// Resaltado ruta ↔ mapa ↔ matriz
+// ------------------------------------------------------------------
+let foco = null;     // {parada: k} o {tramo: k} (k = posición en la ruta)
+function resaltar(f){
+  foco = f;
+  document.querySelectorAll("#ruta-lista .activa, table.matriz .foco").forEach(e => e.classList.remove("activa", "foco"));
+  const r = ultimo;
+  if (f && r){
+    const n = r.ruta.length;
+    if (f.tramo != null){
+      document.querySelector(`#ruta-lista [data-t="${f.tramo}"]`)?.classList.add("activa");
+      $(`c-${r.ruta[f.tramo]}-${r.ruta[(f.tramo + 1) % n]}`)?.classList.add("foco");
+    } else {
+      document.querySelectorAll(`#ruta-lista [data-p="${f.parada}"]`).forEach(e => e.classList.add("activa"));
+      $(`f-${r.ruta[f.parada]}`)?.classList.add("foco");
+    }
+  }
+  if (usarGeo()) estiloGeo();
+  else if (rutaVista && !rutaVista.borrador) dibujarMapa(rutaVista);
+}
+
+const lista = $("ruta-lista");
+const focoDe = el => el.dataset.t != null ? {tramo: +el.dataset.t} : {parada: +el.dataset.p};
+lista.addEventListener("pointerover", e => { const el = e.target.closest("[data-p],[data-t]"); if (el) resaltar(focoDe(el)); });
+lista.addEventListener("pointerleave", () => resaltar(null));
+lista.addEventListener("focusin", e => { const el = e.target.closest("[data-p]"); if (el) resaltar(focoDe(el)); });
+lista.addEventListener("focusout", () => resaltar(null));
+lista.addEventListener("click", e => {
+  const el = e.target.closest("[data-p]");
+  if (el && ultimo && usarGeo()) geoMarc[ultimo.ruta[+el.dataset.p]]?.openPopup();
+});
+
+// ------------------------------------------------------------------
+// Mapa: Leaflet si hay coordenadas reales; si no, canvas
+// ------------------------------------------------------------------
+const HAY_LEAFLET = typeof L !== "undefined";
+const usarGeo = () => HAY_LEAFLET && !!geo;
+let rutaVista = null;      // ruta que está dibujada (con .borrador si es parcial)
+let mapa = null, capa = null, geoMarc = [], geoTramos = [], encuadrar = true;
+
+function vistaMapa(r, borrador = false){
+  rutaVista = r ? {...r, borrador} : null;
+  const g = usarGeo();
+  $("mapa-geo").hidden = !g; $("mapa").hidden = g;
+  if (g) dibujarMapaGeo(); else dibujarMapa(rutaVista);
+}
+
+function iniciarMapa(){
+  if (mapa) return;
+  mapa = L.map("mapa-geo", {scrollWheelZoom: false, zoomSnap: 0.25, attributionControl: true});
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(mapa);
+  capa = L.layerGroup().addTo(mapa);
+  mapa.on("click", () => mapa.scrollWheelZoom.enable());       // zoom con la rueda solo tras hacer clic
+  mapa.on("mouseout", () => mapa.scrollWheelZoom.disable());
+}
+
+const estiloTramo = (k) => {
+  const b = rutaVista && rutaVista.borrador, f = foco && foco.tramo === k;
+  return f ? {color: "#0e8fa3", weight: 7, opacity: 1, dashArray: null}
+           : {color: "#13232b", weight: b ? 3 : 4, opacity: b ? .65 : .9, dashArray: b ? "6 8" : null};
+};
+
+function estiloGeo(){
+  geoTramos.forEach((l, k) => { l.setStyle(estiloTramo(k)); if (foco && foco.tramo === k) l.bringToFront(); });
+  const r = rutaVista;
+  geoMarc.forEach((m, i) => {
+    const el = m.getElement()?.querySelector(".pin");
+    const activo = foco && r && !r.borrador && (
+      (foco.parada != null && r.ruta[foco.parada] === i) ||
+      (foco.tramo != null && (r.ruta[foco.tramo] === i || r.ruta[(foco.tramo + 1) % r.ruta.length] === i)));
+    if (el) el.classList.toggle("foco", !!activo);
+  });
+}
+
+function dibujarMapaGeo(){
+  iniciarMapa();
+  mapa.invalidateSize();
+  // Solo se encuadra con el contenedor visible (si no, Leaflet calcula un zoom absurdo)
+  if (encuadrar && $("mapa-geo").clientWidth){ mapa.fitBounds(L.latLngBounds(geo), {padding: [30, 30]}); encuadrar = false; }
+  capa.clearLayers(); geoMarc = []; geoTramos = [];
+  const r = rutaVista, n = geo.length, final = r && !r.borrador;
+  const pos = r ? Object.fromEntries(r.ruta.map((c, k) => [c, k])) : {};
+
+  if (r) for (let k = 0; k < n; k++){
+    const a = geo[r.ruta[k]], b = geo[r.ruta[(k + 1) % n]];
+    const linea = L.polyline([a, b], estiloTramo(k)).addTo(capa);
+    geoTramos[k] = linea;
+    if (final){
+      linea.bindTooltip(`${esc(nombres[r.ruta[k]])} → ${esc(nombres[r.ruta[(k + 1) % n]])}: <b>${fmtC(M[r.ruta[k]][r.ruta[(k + 1) % n]])} ${esc($("unidad").value)}</b>`, {sticky: true});
+      linea.on("mouseover", () => resaltar({tramo: k})).on("mouseout", () => resaltar(null));
+      // Flecha de dirección en la mitad del tramo
+      const pa = mapa.project(a, 8), pb = mapa.project(b, 8);
+      const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI;
+      L.marker(mapa.unproject(pa.add(pb).divideBy(2), 8), {
+        interactive: false, keyboard: false,
+        icon: L.divIcon({className: "", html: `<div class="flecha" style="transform:rotate(${ang}deg)"></div>`, iconSize: [12, 14], iconAnchor: [6, 7]})
+      }).addTo(capa);
+    }
+  }
+
+  geo.forEach((p, i) => {
+    const k = pos[i], ini = r && k === 0;
+    const html = `<div class="pin${ini ? " ini" : ""}${r && r.borrador && !ini ? " bor" : ""}">${final ? k + 1 : ""}</div>`;
+    const m = L.marker(p, {icon: L.divIcon({className: "", html, iconSize: [26, 26], iconAnchor: [13, 13]}), riseOnHover: true, title: nombres[i]}).addTo(capa);
+    m.bindTooltip(esc(nombres[i]), {permanent: true, direction: "right", offset: [12, 0], className: "etq"});
+    if (final){
+      const ant = r.ruta[(k - 1 + n) % n], sig = r.ruta[(k + 1) % n], u = esc($("unidad").value);
+      m.bindPopup(`<b>${k + 1}. ${esc(nombres[i])}</b>${ini ? " (inicio y fin)" : ""}<br>`
+        + `Desde ${esc(nombres[ant])}: ${fmtC(M[ant][i])} ${u}<br>Hacia ${esc(nombres[sig])}: ${fmtC(M[i][sig])} ${u}`);
+      m.on("mouseover", () => resaltar({parada: k})).on("mouseout", () => resaltar(null));
+      m.on("click", () => resaltar({parada: k}));
+    }
+    geoMarc[i] = m;
+  });
+  estiloGeo();
+}
+
+// Canvas con resolución nítida: se dibuja en píxeles CSS
+function prepararCanvas(c){
+  const w = c.clientWidth, h = c.clientHeight;
+  if (!w || !h) return null;                     // pestaña oculta: se dibuja al mostrarla
+  const d = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)){ c.width = Math.round(w * d); c.height = Math.round(h * d); }
+  const ctx = c.getContext("2d");
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, w, h);
+  return {ctx, W: w, H: h};
+}
+
+// Dibujo de la ruta en el canvas: con coordenadas si existen, o en círculo
+function dibujarMapa(r){
+  const lz = prepararCanvas($("mapa")); if (!lz) return;
+  const {ctx, W, H} = lz, pad = 40, n = M.length;
+  let P;
+  if (coords){
+    const xs = coords.map(p => p[0]), ys = coords.map(p => p[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const s = Math.min((W - 2 * pad - 100) / (x1 - x0 || 1), (H - 2 * pad) / (y1 - y0 || 1));
+    const ox = (W - s * (x1 - x0)) / 2, oy = (H - s * (y1 - y0)) / 2;
+    P = coords.map(([x, y]) => [ox + (x - x0) * s, H - oy - (y - y0) * s]);
+  } else {
+    const R = Math.min(W, H) / 2 - pad;
+    P = Array.from({length: n}, (_, i) => [W / 2 + R * Math.cos(2 * Math.PI * i / n - Math.PI / 2), H / 2 + R * Math.sin(2 * Math.PI * i / n - Math.PI / 2)]);
+  }
+  const bor = r && r.borrador;
+  if (r){
+    ctx.lineJoin = "round";
+    const tramos = [...Array(n).keys()];
+    if (foco && foco.tramo != null) tramos.push(tramos.splice(foco.tramo, 1)[0]);     // el resaltado, encima
+    for (const k of tramos){
+      const a = P[r.ruta[k]], b = P[r.ruta[(k + 1) % n]], f = !bor && foco && foco.tramo === k;
+      ctx.strokeStyle = f ? "#0e8fa3" : "#13232b"; ctx.lineWidth = f ? 6 : bor ? 2 : 3;
+      ctx.globalAlpha = bor ? .7 : 1; ctx.setLineDash(bor ? [6, 7] : []);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      if (!bor){
+        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        ctx.save(); ctx.translate(mx, my); ctx.rotate(ang); ctx.fillStyle = f ? "#0e8fa3" : "#f2a93b";
+        ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-6, -6); ctx.lineTo(-6, 6); ctx.fill(); ctx.restore();
+      }
+    }
+  }
+  const orden = r ? Object.fromEntries(r.ruta.map((c, k) => [c, k])) : null;
+  ctx.textBaseline = "middle";
+  P.forEach(([x, y], i) => {
+    const ini = r && r.ruta[0] === i;
+    const f = !bor && foco && orden && (
+      (foco.parada != null && foco.parada === orden[i]) ||
+      (foco.tramo != null && (foco.tramo === orden[i] || (foco.tramo + 1) % n === orden[i])));
+    ctx.beginPath(); ctx.arc(x, y, ini ? 12 : 10, 0, 7);
+    ctx.fillStyle = f ? "#0e8fa3" : ini ? "#f2a93b" : "#fff"; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = f ? "#0e8fa3" : "#13232b"; ctx.stroke();
+    if (orden && !bor){ ctx.fillStyle = f ? "#fff" : "#13232b"; ctx.font = "700 11px system-ui"; ctx.textAlign = "center"; ctx.fillText(orden[i] + 1, x, y + 1); }
+    ctx.font = "500 13px system-ui"; ctx.fillStyle = "#0f172a";
+    const der = x < W - 120;
+    ctx.textAlign = der ? "left" : "right";
+    ctx.fillText(nombres[i], x + (der ? 16 : -16), y);
+  });
+  if (!r){ ctx.fillStyle = "#94a3b8"; ctx.font = "14px system-ui"; ctx.textAlign = "center"; ctx.fillText("La ruta aparecerá aquí", W / 2, 18); }
+}
+
+let datosConv = [[], [], []];
+function pintarConvergencia(mejor, prom, gens){ datosConv = [mejor, prom, gens]; dibujarConvergencia(); }
+function dibujarConvergencia(){
+  const [mejor, prom, gens] = datosConv;
+  const lz = prepararCanvas($("conv")); if (!lz) return;
+  const {ctx, W, H} = lz, m = {l: 70, r: 20, t: 44, b: 52};
+  if (!mejor.length){ ctx.fillStyle = "#94a3b8"; ctx.font = "14px system-ui"; ctx.textAlign = "center"; ctx.fillText("La evolución del costo aparecerá aquí", W / 2, H / 2); return; }
+  const gmax = Math.max(1, +$("generaciones").value);
+  // El eje cubre el mejor costo y el promedio típico de la población (los picos se recortan)
+  const mediana = arr => { const o = [...arr].sort((x, y) => x - y); return o[Math.floor(o.length / 2)]; };
+  let lo = Math.min(...mejor), hi = Math.max(Math.max(...mejor), mediana(prom)) * 1.04;
+  lo = lo - (hi - lo) * 0.05;
+  if (hi - lo < 1){ hi += 1; lo -= 1; }
+  const X = g => m.l + g / gmax * (W - m.l - m.r), Y = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b);
+  ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1; ctx.fillStyle = "#64748b"; ctx.font = "12px system-ui";
+  for (let k = 0; k <= 4; k++){
+    const v = lo + (hi - lo) * k / 4;
+    ctx.beginPath(); ctx.moveTo(m.l, Y(v)); ctx.lineTo(W - m.r, Y(v)); ctx.stroke();
+    ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(fmt(v), m.l - 8, Y(v));
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (let k = 0; k <= 4; k++){ const g = Math.round(gmax * k / 4); ctx.fillText(g, X(g), H - m.b + 6); }
+  ctx.fillText("Generación", (m.l + W - m.r) / 2, H - 22);
+  const linea = (vs, color, ancho) => {
+    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = ancho;
+    vs.forEach((v, i) => { const x = X(gens[i]), y = Y(v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke();
+  };
+  ctx.save(); ctx.beginPath(); ctx.rect(m.l, m.t, W - m.l - m.r, H - m.t - m.b); ctx.clip();
+  linea(prom, "#b9c8cd", 1.5);
+  linea(mejor, "#13232b", 3);
+  ctx.restore();
+  ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = "600 12px system-ui";
+  ctx.fillStyle = "#13232b"; ctx.fillRect(m.l, 17, 22, 4); ctx.fillText("Mejor ruta", m.l + 28, 19);
+  ctx.fillStyle = "#b9c8cd"; ctx.fillRect(m.l + 120, 17, 22, 4); ctx.fillStyle = "#64748b"; ctx.fillText("Promedio de la población", m.l + 148, 19);
+}
+
+// ------------------------------------------------------------------
+// Pestañas y redimensionado
+// ------------------------------------------------------------------
+function mostrarPestana(cual){
+  for (const t of ["mapa", "conv"]){
+    $("tab-" + t).setAttribute("aria-selected", t === cual);
+    $("panel-" + t).hidden = t !== cual;
+  }
+  if (cual === "mapa"){ if (usarGeo()) dibujarMapaGeo(); else dibujarMapa(rutaVista); }
+  else dibujarConvergencia();
+}
+$("tab-mapa").onclick = () => mostrarPestana("mapa");
+$("tab-conv").onclick = () => mostrarPestana("conv");
+let tRes = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(tRes);
+  tRes = setTimeout(() => { if (mapa) mapa.invalidateSize(); if (!usarGeo()) dibujarMapa(rutaVista); dibujarConvergencia(); }, 120);
+});
+
+// Encabezado: dibuja la ruta óptima conocida (2.790 km) entre las 20 capitales
+(function dibujarRecorrido(){
+  const orden = [0,16,7,6,19,5,3,4,18,17,1,9,8,10,11,2,14,13,12,15];
+  const lats = COLOMBIA.map(c => c[1]), lons = COLOMBIA.map(c => c[2]);
+  const [la0, la1, lo0, lo1] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+  const W = 160, H = W * (la1 - la0) / (lo1 - lo0), m = 8;
+  const P = COLOMBIA.map(c => [m + (c[2] - lo0) / (lo1 - lo0) * W, m + (la1 - c[1]) / (la1 - la0) * H]);
+  const d = orden.map((i, k) => (k ? "L" : "M") + P[i][0].toFixed(1) + " " + P[i][1].toFixed(1)).join("") + "Z";
+  const svg = $("recorrido");
+  svg.setAttribute("viewBox", `0 0 ${W + 2 * m} ${H + 2 * m}`);
+  svg.innerHTML = `<path class="linea" d="${d}"/>`
+    + P.map((p, i) => `<circle class="${i === 0 ? "ini" : ""}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === 0 ? 7 : 4.5}"/>`).join("");
+  const linea = svg.querySelector(".linea");
+  linea.style.setProperty("--largo", Math.ceil(linea.getTotalLength()));
+})();
+
+// Mostrar el código Python
+fetch("tsp_genetico.py?v=" + VERSION).then(r => r.text()).then(t => $("codigo").textContent = t).catch(() => {});
+
+cargarColombia();
+</script>
+</body>
+</html>
